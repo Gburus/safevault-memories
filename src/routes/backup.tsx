@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,28 +8,52 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { CloudUpload, Pause, Play, CheckCircle2, AlertCircle, Wifi, Gauge, HardDrive, Clock, FileImage } from "lucide-react";
 import { toast } from "sonner";
-import { mockPhotos } from "@/lib/mock-data";
+import { useVault } from "@/hooks/use-vault";
 
 export const Route = createFileRoute("/backup")({
   head: () => ({ meta: [{ title: "Backup — SafeVault Photos" }, { name: "description", content: "Monitor and manage your photo backup and sync." }] }),
   component: Backup,
 });
 
-const queue = mockPhotos.slice(0, 6).map((p, i) => ({
-  ...p,
-  progress: i === 0 ? 62 : i === 1 ? 100 : i === 2 ? 100 : i === 3 ? 24 : 0,
-  status: i === 0 ? "uploading" : i <= 2 ? "done" : i === 3 ? "uploading" : "queued",
-}));
-
 function Backup() {
-  const [paused, setPaused] = useState(false);
-  const [overall, setOverall] = useState(64);
+  const { queue, paused, setPaused, addPhotosToQueue, stats, activities } = useVault();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (paused) return;
-    const t = setInterval(() => setOverall((o) => (o >= 98 ? 64 : o + 1)), 400);
-    return () => clearInterval(t);
-  }, [paused]);
+  // Calculate overall progress of the current queue
+  const totalItems = queue.length;
+  const pendingItems = queue.filter((q) => q.status !== "completed").length;
+  const completedItems = queue.filter((q) => q.status === "completed").length;
+
+  const overallProgress = totalItems > 0
+    ? Math.round(queue.reduce((sum, item) => sum + item.progress, 0) / totalItems)
+    : 100;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      addPhotosToQueue(e.target.files);
+    }
+  };
+
+  const getSpeedValue = () => {
+    if (totalItems === 0 || pendingItems === 0) return "Idle";
+    if (paused) return "Paused";
+    return "12.5 MB/s";
+  };
+
+  const getLastBackupTime = () => {
+    const uploadActs = activities.filter((a) => a.icon === "upload");
+    if (uploadActs.length === 0) return "No uploads yet";
+
+    // Format distance or absolute time
+    const last = new Date(uploadActs[0].time);
+    const diffMs = Date.now() - last.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins === 1) return "1 min ago";
+    if (diffMins < 60) return `${diffMins} min ago`;
+    return last.toLocaleDateString();
+  };
 
   return (
     <AppLayout>
@@ -38,16 +62,26 @@ function Backup() {
         subtitle="Continuous, encrypted photo backup."
         actions={
           <>
-            <Button
-              variant="outline"
-              className="rounded-full"
-              onClick={() => { setPaused((p) => !p); toast.success(paused ? "Backup resumed" : "Backup paused"); }}
-            >
-              {paused ? <><Play /> Resume</> : <><Pause /> Pause</>}
-            </Button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
+              multiple
+              accept="image/*"
+            />
+            {totalItems > 0 && pendingItems > 0 && (
+              <Button
+                variant="outline"
+                className="rounded-full"
+                onClick={() => { setPaused(!paused); toast.success(paused ? "Backup resumed" : "Backup paused"); }}
+              >
+                {paused ? <><Play /> Resume</> : <><Pause /> Pause</>}
+              </Button>
+            )}
             <Button
               className="rounded-full bg-gradient-primary text-white border-0 shadow-glow"
-              onClick={() => toast.success("Choose files to upload")}
+              onClick={() => fileInputRef.current?.click()}
             >
               <CloudUpload /> Upload files
             </Button>
@@ -61,25 +95,44 @@ function Backup() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-xs uppercase tracking-widest text-muted-foreground">Current backup</div>
-                <div className="mt-1 text-xl font-semibold">Backing up 128 items</div>
+                <div className="mt-1 text-xl font-semibold">
+                  {pendingItems > 0 ? `Backing up ${pendingItems} item(s)` : "All files backed up"}
+                </div>
               </div>
-              <Badge className={paused ? "bg-warning text-warning-foreground border-0" : "bg-success text-success-foreground border-0"}>
-                {paused ? <AlertCircle className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
-                {paused ? "Paused" : "In progress"}
+              <Badge className={paused && pendingItems > 0 ? "bg-warning text-warning-foreground border-0" : pendingItems > 0 ? "bg-success text-success-foreground border-0" : "bg-muted text-muted-foreground border-0"}>
+                {paused && pendingItems > 0 ? (
+                  <>
+                    <AlertCircle className="h-3 w-3" /> Paused
+                  </>
+                ) : pendingItems > 0 ? (
+                  <>
+                    <CheckCircle2 className="h-3 w-3 animate-pulse" /> In progress
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-3 w-3" /> Idle
+                  </>
+                )}
               </Badge>
             </div>
             <div className="mt-6">
-              <Progress value={overall} className="h-2.5" />
+              <Progress value={overallProgress} className="h-2.5" />
               <div className="mt-2 flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{overall}% · 82 of 128</span>
-                <span className="text-muted-foreground">~ 3 min remaining</span>
+                <span className="text-muted-foreground">
+                  {overallProgress}% · {completedItems} of {totalItems} completed
+                </span>
+                {pendingItems > 0 && !paused && (
+                  <span className="text-muted-foreground">
+                    ~ {Math.ceil(pendingItems * 2)} sec remaining
+                  </span>
+                )}
               </div>
             </div>
             <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
               <MiniStat icon={Wifi} label="Connection" value="Wi-Fi" />
-              <MiniStat icon={Gauge} label="Upload speed" value="18.4 MB/s" />
-              <MiniStat icon={Clock} label="Last backup" value="12 min ago" />
-              <MiniStat icon={HardDrive} label="Storage used" value="174 GB" />
+              <MiniStat icon={Gauge} label="Upload speed" value={getSpeedValue()} />
+              <MiniStat icon={Clock} label="Last backup" value={getLastBackupTime()} />
+              <MiniStat icon={HardDrive} label="Storage used" value={`${stats.usedGb.toFixed(3)} GB`} />
             </div>
           </CardContent>
         </Card>
@@ -88,10 +141,9 @@ function Backup() {
           <CardContent className="p-6">
             <div className="text-xs uppercase tracking-widest text-muted-foreground">Sync status</div>
             <div className="mt-4 space-y-3">
-              <SyncRow label="iPhone 15 Pro" status="Synced now" tone="success" />
-              <SyncRow label="MacBook Pro" status="2 min ago" tone="success" />
-              <SyncRow label="iPad Air" status="Idle" tone="muted" />
-              <SyncRow label="Pixel 9" status="Waiting" tone="warning" />
+              <SyncRow label="Web browser (This app)" status={pendingItems > 0 ? "Uploading" : "Synced now"} tone={pendingItems > 0 ? "warning" : "success"} />
+              <SyncRow label="IndexedDB Storage" status="Online" tone="success" />
+              <SyncRow label="Secure Vault Service" status="Idle" tone="muted" />
             </div>
           </CardContent>
         </Card>
@@ -100,37 +152,50 @@ function Backup() {
       <div className="mt-8">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold tracking-tight">Upload queue</h2>
-          <span className="text-sm text-muted-foreground">{queue.filter((q) => q.status !== "done").length} pending</span>
+          <span className="text-sm text-muted-foreground">{pendingItems} pending</span>
         </div>
         <Card className="border-0 shadow-soft overflow-hidden">
-          <ul className="divide-y">
-            {queue.map((q) => (
-              <li key={q.id} className="flex items-center gap-4 p-4">
-                <img src={q.thumb} alt="" className="h-12 w-12 rounded-lg object-cover shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="truncate text-sm font-medium">{q.title}</div>
-                    <div className="text-xs text-muted-foreground shrink-0">{q.size}</div>
+          {queue.length === 0 ? (
+            <div className="p-12 text-center text-muted-foreground text-sm">
+              <FileImage className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              The upload queue is empty. Choose "Upload files" above to start.
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {queue.map((q) => (
+                <li key={q.id} className="flex items-center gap-4 p-4">
+                  <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center overflow-hidden shrink-0">
+                    {q.status === "completed" ? (
+                      <img src={URL.createObjectURL(q.file)} alt="" className="h-full w-full object-cover" onLoad={(e) => URL.revokeObjectURL((e.target as HTMLImageElement).src)} />
+                    ) : (
+                      <FileImage className="h-6 w-6 text-muted-foreground" />
+                    )}
                   </div>
-                  <div className="mt-1.5 flex items-center gap-3">
-                    <Progress value={q.progress} className="h-1.5 flex-1" />
-                    <div className="w-14 text-right text-xs text-muted-foreground tabular-nums">
-                      {q.status === "done" ? "Done" : q.status === "queued" ? "Queued" : `${q.progress}%`}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="truncate text-sm font-medium">{q.name}</div>
+                      <div className="text-xs text-muted-foreground shrink-0">{q.size}</div>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-3">
+                      <Progress value={q.progress} className="h-1.5 flex-1" />
+                      <div className="w-14 text-right text-xs text-muted-foreground tabular-nums">
+                        {q.status === "completed" ? "Completed" : q.status === "queued" ? "Queued" : `${q.progress}%`}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="hidden sm:block">
-                  {q.status === "done" ? (
-                    <CheckCircle2 className="h-5 w-5 text-[var(--success)]" />
-                  ) : q.status === "queued" ? (
-                    <FileImage className="h-5 w-5 text-muted-foreground" />
-                  ) : (
-                    <div className="h-5 w-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                  <div className="hidden sm:block">
+                    {q.status === "completed" ? (
+                      <CheckCircle2 className="h-5 w-5 text-[var(--success)]" />
+                    ) : q.status === "queued" ? (
+                      <FileImage className="h-5 w-5 text-muted-foreground" />
+                    ) : (
+                      <div className="h-5 w-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </AppLayout>

@@ -17,8 +17,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { FolderPlus, MoreHorizontal, Pencil, Trash2, Users, FolderHeart } from "lucide-react";
-import { mockAlbums, type Album } from "@/lib/mock-data";
+import { FolderPlus, MoreHorizontal, Pencil, Trash2, Users, FolderHeart, Album as AlbumIcon } from "lucide-react";
+import { useVault } from "@/hooks/use-vault";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/albums")({
@@ -27,31 +27,29 @@ export const Route = createFileRoute("/albums")({
 });
 
 function Albums() {
-  const [albums, setAlbums] = useState<Album[]>(mockAlbums);
+  const { albums, createAlbum, renameAlbum, removeAlbum } = useVault();
   const [openCreate, setOpenCreate] = useState(false);
-  const [editing, setEditing] = useState<Album | null>(null);
-  const [deleting, setDeleting] = useState<Album | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const [name, setName] = useState("");
 
-  const create = () => {
+  const handleCreate = async () => {
     if (!name.trim()) return toast.error("Please enter a name");
-    setAlbums((a) => [
-      { id: `a-${Date.now()}`, name: name.trim(), cover: mockAlbums[0].cover, count: 0, shared: false, updatedAt: "just now" },
-      ...a,
-    ]);
-    setName(""); setOpenCreate(false); toast.success(`Album "${name.trim()}" created`);
+    await createAlbum(name.trim());
+    setName("");
+    setOpenCreate(false);
   };
 
-  const rename = () => {
+  const handleRename = async () => {
     if (!editing || !name.trim()) return;
-    setAlbums((a) => a.map((al) => (al.id === editing.id ? { ...al, name: name.trim() } : al)));
-    setEditing(null); setName(""); toast.success("Album renamed");
+    await renameAlbum(editing.id, name.trim());
+    setEditing(null);
+    setName("");
   };
 
-  const remove = () => {
+  const handleRemove = async () => {
     if (!deleting) return;
-    setAlbums((a) => a.filter((al) => al.id !== deleting.id));
-    toast.success(`"${deleting.name}" deleted`);
+    await removeAlbum(deleting.id);
     setDeleting(null);
   };
 
@@ -78,7 +76,7 @@ function Albums() {
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setOpenCreate(false)}>Cancel</Button>
-                <Button onClick={create} className="bg-gradient-primary text-white border-0">Create album</Button>
+                <Button onClick={handleCreate} className="bg-gradient-primary text-white border-0">Create album</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -95,8 +93,12 @@ function Albums() {
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {albums.map((a) => (
             <div key={a.id} className="group relative rounded-2xl overflow-hidden shadow-soft hover:shadow-elevated transition bg-card">
-              <div className="relative aspect-[4/3] overflow-hidden">
-                <img src={a.cover} alt={a.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <div className="relative aspect-[4/3] overflow-hidden bg-muted flex items-center justify-center">
+                {a.cover ? (
+                  <img src={a.cover} alt={a.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                ) : (
+                  <AlbumIcon className="h-12 w-12 text-muted-foreground" />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
                 {a.shared && (
                   <Badge className="absolute top-3 left-3 bg-white/95 text-foreground border-0 shadow-soft">
@@ -148,7 +150,7 @@ function Albums() {
           <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button onClick={rename} className="bg-gradient-primary text-white border-0">Save</Button>
+            <Button onClick={handleRename} className="bg-gradient-primary text-white border-0">Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -164,7 +166,7 @@ function Albums() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={remove} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete album</AlertDialogAction>
+            <AlertDialogAction onClick={handleRemove} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete album</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

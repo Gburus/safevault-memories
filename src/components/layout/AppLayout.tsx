@@ -10,8 +10,9 @@ import { Progress } from "@/components/ui/progress";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { mockNotifications, mockUser, storage } from "@/lib/mock-data";
+import { mockUser } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { useVault } from "@/hooks/use-vault";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -36,13 +37,14 @@ function BrandMark() {
 }
 
 function StorageIndicator({ compact = false }: { compact?: boolean }) {
-  const pct = (storage.used / storage.total) * 100;
+  const { stats } = useVault();
+  const pct = (stats.usedGb / stats.totalGb) * 100;
   if (compact) {
     return (
       <div className="rounded-2xl border bg-card p-3 shadow-soft">
         <div className="flex items-center justify-between text-xs mb-2">
           <span className="font-medium">Storage</span>
-          <span className="text-muted-foreground">{storage.used} / {storage.total} GB</span>
+          <span className="text-muted-foreground">{stats.usedGb.toFixed(3)} / {stats.totalGb} GB</span>
         </div>
         <Progress value={pct} className="h-1.5" />
       </div>
@@ -61,8 +63,8 @@ function StorageIndicator({ compact = false }: { compact?: boolean }) {
         </svg>
       </div>
       <div className="text-xs leading-tight">
-        <div className="font-medium">{storage.used} GB</div>
-        <div className="text-muted-foreground">of {storage.total} GB</div>
+        <div className="font-medium">{stats.usedGb.toFixed(3)} GB</div>
+        <div className="text-muted-foreground">of {stats.totalGb} GB</div>
       </div>
     </div>
   );
@@ -155,7 +157,6 @@ function MobileNav() {
 
 function TopBar() {
   const { theme, toggle } = useTheme();
-  const unread = mockNotifications.filter((n) => !n.read).length;
   return (
     <header className="sticky top-0 z-30 glass border-b">
       <div className="h-16 flex items-center gap-3 px-4 md:px-6">
@@ -179,26 +180,15 @@ function TopBar() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Notifications" className="rounded-full relative">
               <Bell className="h-4.5 w-4.5" />
-              {unread > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" />
-              )}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-80">
             <DropdownMenuLabel className="flex items-center justify-between">
               Notifications
-              <Badge variant="secondary" className="rounded-full">{unread} new</Badge>
+              <Badge variant="secondary" className="rounded-full">0 new</Badge>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {mockNotifications.slice(0, 4).map((n) => (
-              <DropdownMenuItem key={n.id} className="flex-col items-start gap-0.5 py-2.5">
-                <div className="flex w-full items-center justify-between">
-                  <span className="text-sm font-medium">{n.title}</span>
-                  <span className="text-[10px] text-muted-foreground">{n.time}</span>
-                </div>
-                <span className="text-xs text-muted-foreground line-clamp-1">{n.message}</span>
-              </DropdownMenuItem>
-            ))}
+            <div className="p-4 text-center text-xs text-muted-foreground">No recent notifications</div>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link to="/notifications" className="w-full justify-center text-primary font-medium">View all</Link>

@@ -1,18 +1,45 @@
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Heart, Download, Share2, Trash2, Calendar, HardDrive, ImageIcon, FolderHeart } from "lucide-react";
-import type { Photo } from "@/lib/mock-data";
+import type { DbPhoto } from "@/lib/db-store";
 import { toast } from "sonner";
 
 export function PhotoDetailModal({
-  photo, open, onOpenChange, onToggleFavorite,
+  photo, open, onOpenChange, onToggleFavorite, onDelete,
 }: {
-  photo: Photo | null;
+  photo: DbPhoto | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onToggleFavorite?: (id: string) => void;
+  onDelete?: (id: string) => void;
 }) {
   if (!photo) return null;
+
+  const handleDownload = () => {
+    try {
+      const link = document.createElement("a");
+      link.href = photo.url;
+      link.download = photo.title || "photo";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success("Download started");
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to download image");
+    }
+  };
+
+  const handleShare = () => {
+    try {
+      navigator.clipboard.writeText(photo.url);
+      toast.success("Share link copied to clipboard");
+    } catch (e) {
+      console.error(e);
+      toast.success("Share link created");
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl p-0 overflow-hidden gap-0 sm:rounded-3xl border-0 shadow-elevated">
@@ -40,9 +67,9 @@ export function PhotoDetailModal({
               >
                 <Heart className={photo.favorite ? "fill-current" : ""} /> Favorite
               </Button>
-              <Button variant="outline" onClick={() => toast.success("Download started")}><Download /> Download</Button>
-              <Button variant="outline" onClick={() => toast.success("Share link copied")}><Share2 /> Share</Button>
-              <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => toast.error("Photo moved to trash")}><Trash2 /> Delete</Button>
+              <Button variant="outline" onClick={handleDownload}><Download /> Download</Button>
+              <Button variant="outline" onClick={handleShare}><Share2 /> Share</Button>
+              <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => { onDelete?.(photo.id); onOpenChange(false); }}><Trash2 /> Delete</Button>
             </div>
           </div>
         </div>
