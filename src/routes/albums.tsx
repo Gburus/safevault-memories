@@ -17,9 +17,12 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { FolderPlus, MoreHorizontal, Pencil, Trash2, Users, FolderHeart, Album as AlbumIcon } from "lucide-react";
+import { FolderPlus, MoreHorizontal, Pencil, Trash2, Users, FolderHeart, Album as AlbumIcon, ImagePlus } from "lucide-react";
 import { useVault } from "@/hooks/use-vault";
 import { toast } from "sonner";
+import { ShareAlbumDialog } from "@/components/albums/ShareAlbumDialog";
+import { AddPhotosDialog } from "@/components/albums/AddPhotosDialog";
+import type { DbAlbum } from "@/lib/db-store";
 
 export const Route = createFileRoute("/albums")({
   head: () => ({ meta: [{ title: "Albums — SafeVault Photos" }, { name: "description", content: "Organize your memories into beautiful albums." }] }),
@@ -32,6 +35,8 @@ function Albums() {
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const [name, setName] = useState("");
+  const [sharing, setSharing] = useState<DbAlbum | null>(null);
+  const [adding, setAdding] = useState<DbAlbum | null>(null);
 
   const handleCreate = async () => {
     if (!name.trim()) return toast.error("Please enter a name");
@@ -116,8 +121,11 @@ function Albums() {
                       <DropdownMenuItem onClick={() => { setEditing(a); setName(a.name); }}>
                         <Pencil /> Rename
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => toast.success("Share link copied")}>
-                        <Users /> Share album
+                      <DropdownMenuItem onClick={() => setAdding(a)}>
+                        <ImagePlus /> Add photos
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSharing(a)}>
+                        <Users /> Share &amp; invites
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem className="text-destructive" onClick={() => setDeleting(a)}>
@@ -139,6 +147,9 @@ function Albums() {
           ))}
         </div>
       )}
+
+      <ShareAlbumDialog album={sharing} open={!!sharing} onOpenChange={(v) => !v && setSharing(null)} />
+      <AddPhotosDialog album={adding} open={!!adding} onOpenChange={(v) => !v && setAdding(null)} />
 
       {/* Edit dialog */}
       <Dialog open={!!editing} onOpenChange={(v) => !v && setEditing(null)}>
