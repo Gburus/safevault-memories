@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PhotoCard } from "@/components/photo/PhotoCard";
@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, Heart, CheckSquare2, Download, Share2, Trash2, ImageOff } from "lucide-react";
-import { mockPhotos, type Photo } from "@/lib/mock-data";
+import { Search, Heart, CheckSquare2, Download, Share2, Trash2, ImageOff, CloudUpload } from "lucide-react";
+import { type DbPhoto } from "@/lib/db-store";
+import { useVault } from "@/hooks/use-vault";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -19,13 +20,14 @@ export const Route = createFileRoute("/gallery")({
 });
 
 function Gallery() {
-  const [photos, setPhotos] = useState<Photo[]>(mockPhotos);
+  const { photos, toggleFavorite, removePhoto, addPhotosToQueue } = useVault();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "favorites">("all");
   const [sort, setSort] = useState<"newest" | "oldest" | "name">("newest");
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [openPhoto, setOpenPhoto] = useState<Photo | null>(null);
+  const [openPhoto, setOpenPhoto] = useState<DbPhoto | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const list = useMemo(() => {
     let arr = photos.slice();
@@ -37,11 +39,50 @@ function Gallery() {
     return arr;
   }, [photos, filter, query, sort]);
 
-  const toggleFav = (id: string) => setPhotos((prev) => prev.map((p) => p.id === id ? { ...p, favorite: !p.favorite } : p));
+  const toggleFav = (id: string) => toggleFavorite(id);
+
   const toggleSelected = (id: string) => setSelected((prev) => {
     const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s;
   });
+
   const clearSelection = () => { setSelected(new Set()); setSelectMode(false); };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      addPhotosToQueue(e.target.files);
+      toast.info("Upload started. Check the Backup tab for progress!");
+    }
+  };
+
+  const handleBulkDownload = () => {
+    selected.forEach((id) => {
+      const p = photos.find((photo) => photo.id === id);
+      if (p) {
+        const link = document.createElement("a");
+        link.href = p.url;
+        link.download = p.title || "photo";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    });
+    toast.success(`${selected.size} downloads started`);
+    clearSelection();
+  };
+
+  const handleBulkDelete = async () => {
+    const count = selected.size;
+    for (const id of selected) {
+      await removePhoto(id);
+    }
+    toast.error(`${count} moved to trash`);
+    clearSelection();
+  };
+
+  const handleBulkShare = () => {
+    toast.success("Share link created for selected photos");
+    clearSelection();
+  };
 
   return (
     <AppLayout>
@@ -49,7 +90,21 @@ function Gallery() {
         title="Gallery"
         subtitle={`${list.length} ${list.length === 1 ? "photo" : "photos"}`}
         actions={
-          <>
+          <div className="flex gap-2">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
+              multiple
+              accept="image/*"
+            />
+            <Button
+              className="rounded-full bg-gradient-primary text-white border-0 shadow-glow"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <CloudUpload /> Upload
+            </Button>
             <Button
               variant={selectMode ? "default" : "outline"}
               className="rounded-full"
@@ -57,7 +112,7 @@ function Gallery() {
             >
               <CheckSquare2 /> {selectMode ? "Cancel" : "Select"}
             </Button>
-          </>
+          </div>
         }
       />
 
@@ -86,16 +141,16 @@ function Gallery() {
         <div className="sticky top-16 z-20 mb-4 flex items-center justify-between gap-2 rounded-2xl glass border p-3 shadow-elevated animate-fade-in-up">
           <div className="text-sm font-medium">{selected.size} selected</div>
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="ghost" onClick={() => toast.success(`${selected.size} downloads started`)}><Download /> Download</Button>
-            <Button size="sm" variant="ghost" onClick={() => toast.success("Share link created")}><Share2 /> Share</Button>
-            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => toast.error(`${selected.size} moved to trash`)}><Trash2 /> Delete</Button>
+            <Button size="sm" variant="ghost" onClick={handleBulkDownload}><Download /> Download</Button>
+            <Button size="sm" variant="ghost" onClick={handleBulkShare}><Share2 /> Share</Button>
+            <Button size="sm" variant="ghost" className="text-destructive" onClick={handleBulkDelete}><Trash2 /> Delete</Button>
             <Button size="sm" variant="outline" onClick={clearSelection}>Done</Button>
           </div>
         </div>
       )}
 
       {list.length === 0 ? (
-        <EmptyState />
+        <EmptyState onUploadClick={() => fileInputRef.current?.click()} />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
           {list.map((p) => (
@@ -124,17 +179,23 @@ function Gallery() {
         open={!!openPhoto}
         onOpenChange={(v) => !v && setOpenPhoto(null)}
         onToggleFavorite={toggleFav}
+        onDelete={removePhoto}
       />
     </AppLayout>
   );
 }
 
-function EmptyState() {
+function EmptyState({ onUploadClick }: { onUploadClick?: () => void }) {
   return (
     <div className="rounded-3xl border border-dashed p-16 text-center bg-card">
       <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-muted"><ImageOff className="h-6 w-6 text-muted-foreground" /></div>
       <h3 className="mt-4 text-lg font-semibold">No photos found</h3>
-      <p className="mt-1 text-sm text-muted-foreground">Try adjusting your search or filters.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Get started by uploading some beautiful memories.</p>
+      {onUploadClick && (
+        <Button onClick={onUploadClick} className="mt-4 rounded-full bg-gradient-primary text-white border-0 shadow-glow">
+          <CloudUpload /> Upload photos
+        </Button>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ThemeProvider } from "../lib/theme";
 import { Toaster } from "../components/ui/sonner";
+import { VaultProvider } from "../lib/vault-context";
 
 function NotFoundComponent() {
   return (
@@ -106,8 +107,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <Outlet />
-        <Toaster position="top-right" richColors closeButton />
+        <VaultProvider>
+          <Outlet />
+          <Toaster position="top-right" richColors closeButton />
+        </VaultProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

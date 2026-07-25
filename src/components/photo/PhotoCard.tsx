@@ -1,5 +1,5 @@
 import { Heart, MoreVertical } from "lucide-react";
-import type { Photo } from "@/lib/mock-data";
+import type { DbPhoto } from "@/lib/db-store";
 import { cn } from "@/lib/utils";
 
 export function PhotoCard({
@@ -9,7 +9,7 @@ export function PhotoCard({
   onToggleFavorite,
   className,
 }: {
-  photo: Photo;
+  photo: DbPhoto;
   selected?: boolean;
   onClick?: () => void;
   onToggleFavorite?: () => void;
