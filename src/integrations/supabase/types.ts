@@ -14,16 +14,247 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      activities: {
+        Row: {
+          action: string
+          created_at: string
+          detail: string
+          icon: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: string
+          icon?: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: string
+          icon?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      album_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          album_id: string
+          created_at: string
+          created_by: string
+          email: string | null
+          expires_at: string
+          id: string
+          role: Database["public"]["Enums"]["album_role"]
+          status: Database["public"]["Enums"]["invitation_status"]
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          album_id: string
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["album_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          album_id?: string
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["album_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "album_invitations_album_id_fkey"
+            columns: ["album_id"]
+            isOneToOne: false
+            referencedRelation: "albums"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      album_members: {
+        Row: {
+          album_id: string
+          created_at: string
+          id: string
+          invited_email: string | null
+          role: Database["public"]["Enums"]["album_role"]
+          user_id: string
+        }
+        Insert: {
+          album_id: string
+          created_at?: string
+          id?: string
+          invited_email?: string | null
+          role?: Database["public"]["Enums"]["album_role"]
+          user_id: string
+        }
+        Update: {
+          album_id?: string
+          created_at?: string
+          id?: string
+          invited_email?: string | null
+          role?: Database["public"]["Enums"]["album_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "album_members_album_id_fkey"
+            columns: ["album_id"]
+            isOneToOne: false
+            referencedRelation: "albums"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      albums: {
+        Row: {
+          created_at: string
+          id: string
+          is_shared: boolean
+          name: string
+          owner_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_shared?: boolean
+          name: string
+          owner_id?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_shared?: boolean
+          name?: string
+          owner_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      photos: {
+        Row: {
+          album_id: string | null
+          created_at: string
+          data_url: string
+          favorite: boolean
+          id: string
+          owner_id: string
+          resolution: string | null
+          size_bytes: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          album_id?: string | null
+          created_at?: string
+          data_url: string
+          favorite?: boolean
+          id?: string
+          owner_id?: string
+          resolution?: string | null
+          size_bytes?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          album_id?: string | null
+          created_at?: string
+          data_url?: string
+          favorite?: boolean
+          id?: string
+          owner_id?: string
+          resolution?: string | null
+          size_bytes?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photos_album_id_fkey"
+            columns: ["album_id"]
+            isOneToOne: false
+            referencedRelation: "albums"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          plan: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          plan?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          plan?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      can_contribute_album: {
+        Args: { _album_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_view_album: {
+        Args: { _album_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_album_member: {
+        Args: { _album_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_album_owner: {
+        Args: { _album_id: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      album_role: "viewer" | "contributor"
+      invitation_status: "pending" | "accepted" | "revoked" | "expired"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +381,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      album_role: ["viewer", "contributor"],
+      invitation_status: ["pending", "accepted", "revoked", "expired"],
+    },
   },
 } as const
