@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ThemeProvider } from "../lib/theme";
 import { Toaster } from "../components/ui/sonner";
 import { VaultProvider } from "../lib/vault-context";
+import { AuthProvider } from "../lib/auth-context";
 
 function NotFoundComponent() {
   return (
@@ -107,10 +108,12 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <VaultProvider>
-          <Outlet />
-          <Toaster position="top-right" richColors closeButton />
-        </VaultProvider>
+        <AuthProvider>
+          <VaultProvider>
+            <Outlet />
+            <Toaster position="top-right" richColors closeButton />
+          </VaultProvider>
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
