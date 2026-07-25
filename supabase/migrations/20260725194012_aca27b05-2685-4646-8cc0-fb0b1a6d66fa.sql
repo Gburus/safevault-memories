@@ -1,0 +1,10 @@
+REVOKE ALL ON FUNCTION public.is_album_member(UUID, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_album_owner(UUID, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.can_view_album(UUID, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.can_contribute_album(UUID, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_album_member(UUID, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_album_owner(UUID, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_view_album(UUID, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_contribute_album(UUID, UUID) TO authenticated;
